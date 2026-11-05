@@ -777,3 +777,14 @@ small button.mini, .cacts button.mini { display: inline; padding: 0; border: 0; 
 .card .meta .pmine b { color: var(--ink); font-weight: 700; display: inline; -webkit-line-clamp: unset; font-size: 12px; }
 .card .meta .pmine span > i[translate] { font-family: var(--mono); font-size: 10px; }
 .chip b i { font-style: normal; font-weight: 500; opacity: .75; }
+
+/* Filtro per genere: una riga che scorre in orizzontale */
+.chips.genres { flex-wrap: nowrap; overflow-x: auto; padding-top: 2px; }
+.chips.genres.hidden { display: none; }
+.chip.sm { height: 30px; padding: 0 11px !important; font-size: 13px !important; border-width: 1.5px; }
+.chip.sm b { font-size: 11px; }
+
+/* Indietro alle alternative della ricerca */
+.pickback { display: flex; align-items: center; gap: 8px; width: 100%; margin: 0 0 12px; padding: 12px 14px; border-radius: var(--r); background: var(--soft); color: var(--ink); font-size: 14px; font-weight: 600; text-align: left; }
+.pickback span { flex: 1; }
+.pickback b { font-family: var(--mono); font-size: 12px; font-weight: 500; background: var(--card); border-radius: 999px; padding: 2px 8px; }

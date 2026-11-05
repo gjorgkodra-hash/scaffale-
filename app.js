@@ -2,7 +2,7 @@
    App web installabile (PWA). Dati sul telefono + copia su Google Drive. */
 'use strict';
 
-const VERSION = '2.26.1';
+const VERSION = '2.27.0';
 const $ = (s, el = document) => el.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const uid = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2));
@@ -215,7 +215,7 @@ const setMeta = (k, v) => DB.put('meta', v, k);
 /* ── Stato ─────────────────────────────────────────────────── */
 const S = { feedErr: {},
   items: [], view: 'list', id: null, draft: null, draftIsNew: false, newPhotos: [],
-  filter: localStorage.getItem('filter') || 'tutti', sort: localStorage.getItem('sort') || 'recenti', q: '',
+  filter: localStorage.getItem('filter') || 'tutti', genre: (() => { try { return localStorage.getItem('genre') || ''; } catch (e) { return ''; } })(), sort: localStorage.getItem('sort') || 'recenti', q: '',
   addTipo: 'libro', syncState: 'off', syncError: '', lastSync: 0, dirty: false, expanded: false,
   batch: [], batchTipo: 'libro', batchTarget: null, pickTipo: 'tutti', valuing: null,
 };
@@ -238,10 +238,12 @@ function go(view, id, replace) {
 window.addEventListener('popstate', e => {
   closeSheet(); Scanner.stop();
   const st = e.state || { view: S.main || 'list' };
-  if (S.view === 'edit' && st.view !== 'edit') discardDraftPhotos();
+  const backToPicks = S.view === 'edit' && st.view !== 'edit' && S.draftFromPick && S.pickBack;
+  if (S.view === 'edit' && st.view !== 'edit') { discardDraftPhotos(); S.draftFromPick = false; if (!backToPicks) S.pickBack = null; }
   S.view = st.view; S.id = st.id;
   if (S.view === 'edit' && !S.draft) S.view = 'list';
   render();
+  if (backToPicks) { S.draft = null; pickBackOpen(); }
 });
 
 /* ── Toast ─────────────────────────────────────────────────── */
@@ -420,6 +422,7 @@ function viewList() {
   ${mainHeader('list')}
   <div class="searchbar"><label>${ic('search', 18)}<input id="q" type="search" placeholder="Cerca titolo, autore, codice, note…" value="${esc(S.q)}" autocomplete="off"></label></div>
   <nav class="chips">${chips}</nav>
+  <nav class="chips genres" id="genreChips" aria-label="Genere"></nav>
   ${needLogin ? `<div class="banner">Ci sono modifiche da salvare su Drive.<button data-a="login">Accedi</button></div>` : ''}
   ${queued ? `<div class="banner">${queued === 1 ? '1 codice in coda' : queued + ' codici in coda'} dalla scansione a raffica.<button data-a="openBatch">Apri</button></div>` : ''}
   <div class="sortrow"><span id="countLbl"></span>
@@ -439,6 +442,19 @@ function centerChip(smooth) {
   const reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
   box.scrollTo({ left: Math.max(0, left), behavior: smooth && !reduce ? 'smooth' : 'auto' });
 }
+// Generi: "Rock, Pop Rock" o "Fiction / Fantasy" → ogni genere conta da solo
+const genresOf = i => [...new Set(String(i.genere || '').split(/[,/;|]+/).map(x => x.replace(/\s+/g, ' ').trim()).filter(x => x.length >= 2 && x.length <= 40))];
+const genreKey = g => String(g).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+function genreChipsHTML() {
+  if (['valore', 'prestito'].includes(S.filter)) return '';
+  const base = S.genreBase || []; const cnt = new Map(); let none = 0;
+  base.forEach(i => { const gs = genresOf(i); if (!gs.length) none++; gs.forEach(g => { const k = genreKey(g); const c = cnt.get(k) || { label: g, n: 0 }; c.n++; cnt.set(k, c); }); });
+  if (cnt.size < 2 && !S.genre) return '';
+  const top = [...cnt.entries()].sort((a, b) => b[1].n - a[1].n || a[1].label.localeCompare(b[1].label, LOC())).slice(0, 24);
+  if (S.genre && S.genre !== '-' && !top.some(([k]) => k === S.genre) && cnt.has(S.genre)) top.push([S.genre, cnt.get(S.genre)]);
+  const chip = (k, label, n, tr_) => `<button class="chip sm ${S.genre === k ? 'on' : ''}" data-a="genre" data-v="${esc(k)}"><span ${tr_ ? '' : 'translate="no"'}>${esc(label)}</span>${n != null ? `<b>${n}</b>` : ''}</button>`;
+  return chip('', 'Tutti i generi', null, true) + top.map(([k, c]) => chip(k, c.label, c.n)).join('') + (none && cnt.size ? chip('-', 'Senza genere', none, true) : '');
+}
 function filtered() {
   const q = S.q.trim().toLowerCase();
   let L = live().filter(i => {
@@ -449,6 +465,9 @@ function filtered() {
     if (S.filter === 'valore') return true;
     return S.filter === 'tutti' || i.tipo === S.filter;
   });
+  // generi della categoria scelta (prima del filtro per genere e della ricerca), poi il genere scelto
+  S.genreBase = L;
+  if (S.genre) L = L.filter(i => S.genre === '-' ? !genresOf(i).length : genresOf(i).some(g => genreKey(g) === S.genre));
   // "#etichetta" cerca solo tra le etichette
   if (q.startsWith('#') && q.length > 1) { const t = q.slice(1).trim(); L = L.filter(i => (i.tags || []).some(x => x.toLowerCase() === t)); }
   else if (q) L = L.filter(i => [i.titolo, i.autore, i.codice, i.editore, i.genere, i.posizione, i.note, i.anno, i.formato, i.prestatoA, i.serie, i.catalogo, ...(i.tags || []), ...(i.commenti || []).map(c => c.testo)].join(' ').toLowerCase().includes(q));
@@ -468,6 +487,7 @@ function filtered() {
 function renderGrid() {
   const g = $('#grid'); if (!g) return;
   const L = filtered();
+  const gc = $('#genreChips'); if (gc) { const h = genreChipsHTML(); gc.innerHTML = h; gc.classList.toggle('hidden', !h); }
   $('#countLbl').textContent = `${L.length} ${tr(L.length === 1 ? 'pezzo' : 'pezzi')}`;
   const tools = $('#listTools');
   if (tools) {
@@ -713,6 +733,7 @@ function viewEdit() {
     <div class="grow title-sm">${S.draftIsNew ? 'Nuovo pezzo' : 'Modifica'}</div>
   </header>
   <div class="form">
+    ${S.draftIsNew && S.draftFromPick && S.pickBack ? `<button type="button" class="pickback" data-a="pickBack">‹ <span>Non è questo? Torna agli altri risultati</span> <b>${S.pickBack.candidates.length}</b></button>` : ''}
     <div class="seg seg5">${Object.entries(TIPI).map(([k, v]) => `<button type="button" class="${d.tipo === k ? 'on' : ''}" data-a="draftTipo" data-v="${k}">${v.label}</button>`).join('')}</div>
     <div class="quick">
       <button class="btn" data-a="scanForDraft">${ic('scan', 18)}Scansiona</button>
@@ -894,6 +915,7 @@ function countryRowHTML(tipo, sel) {
     <option value="">Qualsiasi paese</option>${COUNTRIES.map(c => `<option value="${c[1]}" ${sel === c[1] ? 'selected' : ''}>${c[0]}</option>`).join('')}</select></label>`;
 }
 function sheetSearch(tipo, prefill = '', code = '', opts = {}) {
+  if (!S.intoDraft) S.pickBack = null;
   S.searchCtx = { tipo, code, cover: !!opts.cover };
   const title = opts.cover ? 'Dalla copertina' : `Cerca ${tipo === 'cd' ? 'CD' : TIPI[tipo].label.toLowerCase()}`;
   openSheet(`<h2>${title}</h2>
@@ -1342,11 +1364,26 @@ async function pickCandidate(c) {
   if (shotId) S.newPhotos.push(shotId);
 }
 
+// Dopo aver scelto un'alternativa, "indietro" riporta alla lista delle alternative invece di ricominciare la ricerca
+function pickBackSave() {
+  const sh = $('#sheet'); if (!sh || S.intoDraft || !S.candidates || S.candidates.length < 2) { S.pickBack = null; return; }
+  S.pickBack = { html: sh.innerHTML, scroll: sh.scrollTop, q: ($('#titleQ') || {}).value, country: ($('#titleCountry') || {}).value,
+    candidates: S.candidates, ctx: { ...(S.searchCtx || {}) }, coverMode: S.coverMode, pickWish: S.pickWish };
+}
+function pickBackOpen() {
+  const pb = S.pickBack; if (!pb) return;
+  S.candidates = pb.candidates; S.searchCtx = { ...pb.ctx }; S.coverMode = pb.coverMode; S.pickWish = pb.pickWish;
+  openSheet(pb.html);
+  const q = $('#titleQ'); if (q && pb.q != null) q.value = pb.q;
+  const c = $('#titleCountry'); if (c && pb.country != null) c.value = pb.country;
+  const sh = $('#sheet'); if (sh) requestAnimationFrame(() => { sh.scrollTop = pb.scroll || 0; });
+}
 function startDraft(data, intoDraft) {
   if (intoDraft && S.draft) {
     Object.assign(S.draft, data); render(); toast('Dati compilati'); return;
   }
   S.draft = { ...EMPTY(), ...data }; S.draftIsNew = true; S.newPhotos = [];
+  S.draftFromPick = !!S.pickBack;
   go('edit');
 }
 
@@ -1819,8 +1856,8 @@ function rowHTML(it, action) {
 }
 
 /* ── "Ce l'ho già?" ────────────────────────────────────────── */
-function startCheck() { closeSheet(); S.coverMode = null; Scanner.start(code => checkCode(code), { mode: 'check' }); }
-const CHECK_AGAIN = () => `<div class="row" style="gap:10px"><button class="btn block" data-a="check">${ic('check', 18)}Altro codice</button><button class="btn block" data-a="checkCover">${ic('camera', 18)}Copertina</button></div>`;
+function startCheck() { closeSheet(); S.coverMode = null; S.pickBack = null; S.checkFromPick = false; Scanner.start(code => checkCode(code), { mode: 'check' }); }
+const CHECK_AGAIN = () => (S.checkFromPick && S.pickBack ? `<button type="button" class="pickback" data-a="pickBack">‹ <span>Non è questo? Torna agli altri risultati</span> <b>${S.pickBack.candidates.length}</b></button>` : '') + `<div class="row" style="gap:10px"><button class="btn block" data-a="check">${ic('check', 18)}Altro codice</button><button class="btn block" data-a="checkCover">${ic('camera', 18)}Copertina</button></div>`;
 const PRICE_BOX = '<div class="section pricebox" id="checkPrice"></div>';
 // Mostra "Ce l'hai già" / "È nei desideri" se il pezzo è nella collezione; altrimenti false
 function checkKnown(owned, wish, code, token, cand) {
@@ -1869,7 +1906,7 @@ function showCheckResult(code, res, token) {
 function checkFromCandidate(c) {
   const code = c.codice ? String(c.codice).replace(/\D/g, '') : '';
   const token = 'cover' + Date.now().toString(36);
-  S.check = { code, token, res: null }; S.checkPrice = null;
+  S.check = { code, token, res: null }; S.checkPrice = null; S.checkFromPick = !!S.pickBack;
   const sameKind = i => i.tipo === c.tipo || (isMusic(i.tipo) && isMusic(c.tipo));
   const hits = live().filter(i => (code && i.codice && sameCode(i.codice, code)) || (sameKind(i) && sameWork(i, c)));
   if (checkKnown(hits.filter(i => !i.desiderio), hits.filter(i => i.desiderio), code, token, c)) { S.check.res = { tipo: c.tipo, list: [c] }; return; }
@@ -2551,6 +2588,10 @@ function showUpdateBar() {
   document.body.appendChild(b);
 }
 const NEWS = {
+  '2.27': [
+    ['Torna agli altri risultati', "Dopo una ricerca per codice, foto o titolo, se l'alternativa scelta non è quella giusta tocca «Non è questo? Torna agli altri risultati» (o la freccia indietro): ritrovi la stessa lista, senza ricominciare."],
+    ['Filtro per genere', "In Collezione, sotto le categorie, una riga con i generi della categoria scelta (Rock, Jazz, Narrativa…): tocca un genere per vedere solo quei pezzi."],
+  ],
   '2.26.1': [
     ['Pagato e valore della tua copia', "Su ogni copertina, sotto la fascia di prezzo: quanto l'hai pagato e quanto vale la tua copia nella condizione che hai scelto (es. VG+). Il filtro Valore mostra entrambi i totali."],
   ],
@@ -2832,6 +2873,7 @@ async function recognizeCover(file) {
   sheetSearch(tipo, q, '', { cover: true, auto: !!q, how, country: isMusic(tipo) ? detectCountry(ctx) : '' });
 }
 function startCover(mode, tipo) {
+  if (mode === 'add') S.intoDraft = false;
   S.coverMode = mode; S.coverTipo = tipo;
   const inp = $('#coverInput'); if (inp) inp.click();
 }
@@ -4396,8 +4438,13 @@ async function feedAdd(wish) {
 const actions = {
   closeSheet, back: () => history.back(),
   settings: () => go('settings'),
+  genre: el => {
+    S.genre = el.dataset.v || ''; try { localStorage.setItem('genre', S.genre); } catch (e) {}
+    renderGrid(); const on = document.querySelector('#genreChips .chip.on'); if (on) on.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' });
+  },
   filter: el => {
     S.filter = el.dataset.v; localStorage.setItem('filter', S.filter);
+    S.genre = ''; try { localStorage.setItem('genre', ''); } catch (e) {}
     document.querySelectorAll('.chips .chip').forEach(c => c.classList.toggle('on', c === el));
     renderGrid(); centerChip(true);
   },
@@ -4416,6 +4463,7 @@ const actions = {
   pick: el => {
     const c = S.candidates[+el.dataset.v];
     if (S.batchTarget) return batchAssign(c);
+    pickBackSave();
     if (S.coverMode === 'check') { S.coverMode = null; return checkFromCandidate(c); }
     return pickCandidate(c);
   },
@@ -4436,12 +4484,13 @@ const actions = {
   rmCover: () => { S.draft.coverUrl = ''; render(); },
   tapeTemplate: () => { S.draft.tracklist = TAPE_TEMPLATE; render(); const t = $('[data-f=tracklist]'); if (t) { t.focus(); t.setSelectionRange(10, 10); } },
   cancelEdit: () => { discardDraftPhotos(); S.draft = null; history.back(); },
+  pickBack: () => { if (S.view === 'edit') { discardDraftPhotos(); history.back(); } else { S.checkFromPick = false; pickBackOpen(); } },
   save: async () => {
     const d = S.draft;
     if (d.tagsTxt != null) { d.tags = parseTags(d.tagsTxt); delete d.tagsTxt; }
     if (!d.titolo.trim()) { toast('Serve almeno il titolo'); $('[data-f="titolo"]')?.focus(); return; }
     d.titolo = d.titolo.trim();
-    const isNew = S.draftIsNew; S.newPhotos = []; S.draft = null;
+    const isNew = S.draftIsNew; S.newPhotos = []; S.draft = null; S.pickBack = null; S.draftFromPick = false;
     if (isNew && commMe()) { if (d.condiviso == null) d.condiviso = sharePref(d); else try { localStorage.setItem('shareNew', d.condiviso ? '1' : '0'); } catch (e) {} }
     if (!isNew) { const orig = byId(d.id); (orig?.foto || []).filter(p => !d.foto.includes(p)).forEach(p => DB.del('photos', p)); }
     await saveItem(d);

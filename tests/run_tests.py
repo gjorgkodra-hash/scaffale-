@@ -344,7 +344,7 @@ def make_route(no_vision=False):
             return await J(o, st)
         if h == 'api.rss2json.com':
             src = q.get('rss_url', [''])[0]
-            return await J({'status': 'ok', 'items': [{'title': 'Articolo da ' + src, 'link': src + '#1', 'pubDate': '2026-10-10 09:00:00', 'thumbnail': 'https://img.test/a.png', 'description': ''}]})
+            return await J({'status': 'ok', 'items': [{'title': 'Articolo da ' + src, 'link': src + '#1', 'pubDate': (__import__('datetime').datetime.utcnow() - __import__('datetime').timedelta(days=2)).strftime('%Y-%m-%d 09:00:00'), 'thumbnail': 'https://img.test/a.png', 'description': ''}]})
         if h == 'api.deezer.com':
             cb = q.get('callback', [''])[0]
             data = {'data': [{'title': 'Album della settimana', 'release_date': '2026-10-09', 'cover_big': 'https://img.test/b.png', 'artist': {'name': 'Artista Nuovo'}}]}
@@ -847,6 +847,39 @@ async def t_listen(b, base):
     check('chiudendo si spegne il microfono e non invia nulla', await page.evaluate("window._recording") is False and len(IDENTIFY['calls']) == n)
     check('nessun errore JavaScript', not errs, errs)
 
+async def t_pickback_genres(b, base):
+    print('\nIndietro alle alternative e filtro per genere')
+    page, errs = await new_page(b, base)
+    await page.evaluate(SEED, ITEMS + [dict(id='g1', tipo='vinile', titolo='Kind of Blue', autore='Miles Davis', genere='Jazz, Modal'),
+                                        dict(id='g2', tipo='vinile', titolo='Nevermind', autore='Nirvana', genere='Rock, Grunge'),
+                                        dict(id='g3', tipo='vinile', titolo='A Love Supreme', autore='John Coltrane', genere='Jazz')])
+    # ricerca con più alternative → scelgo la prima → torno alla lista
+    await page.evaluate("S.intoDraft=false; S.coverMode=null; sheetSearch('vinile', 'pink floyd', '', {auto:true})")
+    await page.wait_for_selector('#results .result', timeout=10000)
+    n = await page.evaluate("document.querySelectorAll('#results .result').length")
+    await page.click('#results .result >> nth=0'); await page.wait_for_selector('.pickback', timeout=10000)
+    check('scelta un\'alternativa: pulsante per tornare agli altri risultati', n >= 2 and await page.evaluate("S.view") == 'edit', n)
+    await page.click('.pickback'); await page.wait_for_selector('#results .result', timeout=5000)
+    check('indietro: di nuovo la lista delle alternative', await page.evaluate("document.querySelectorAll('#results .result').length") == n and await page.evaluate("$('#titleQ').value") == 'pink floyd')
+    await page.click('#results .result >> nth=1'); await page.wait_for_selector('[data-f=titolo]', timeout=10000)
+    t2 = await page.evaluate("S.draft && S.draft.catalogo")
+    check('scelgo un\'altra alternativa', bool(t2), t2)
+    await page.click('[data-a=cancelEdit]'); await page.wait_for_selector('#results .result', timeout=5000)
+    check('anche la freccia indietro torna alle alternative', await page.evaluate("S.view") != 'edit')
+    await page.click('#results .result >> nth=0'); await page.wait_for_selector('[data-a=save]', timeout=10000)
+    await page.click('[data-a=save]'); await page.wait_for_timeout(500)
+    check('dopo il salvataggio la lista non torna', await page.evaluate("!S.pickBack && $('#sheetWrap').classList.contains('hidden')"))
+    # filtro per genere
+    await page.evaluate("history.replaceState({view:'list'},''); S.view='list'; S.filter='vinile'; S.genre=''; render()"); await page.wait_for_timeout(300)
+    gen = await page.evaluate("[...document.querySelectorAll('#genreChips .chip')].map(c=>c.textContent)")
+    check('generi dei vinili', any('Jazz' in g for g in gen) and any('Rock' in g for g in gen), gen)
+    await page.click('#genreChips .chip[data-v=jazz]'); await page.wait_for_timeout(200)
+    tit = await page.evaluate("[...document.querySelectorAll('#grid .card .meta > b')].map(x=>x.textContent)")
+    check('filtro Jazz: solo i dischi jazz', sorted(tit) == ['A Love Supreme', 'Kind of Blue'], tit)
+    await page.click('.chips:not(.genres) .chip[data-v=libro]'); await page.wait_for_timeout(200)
+    check('cambiando categoria il genere si azzera', await page.evaluate("S.genre") == '')
+    check('nessun errore JavaScript', not errs, errs)
+
 TOKEN = "localStorage.setItem('gtoken', JSON.stringify({t:'TOK', exp: Date.now()+3600e3}));"
 async def t_sync(b, base):
     print('\nSincronizzazione con Google Drive')
@@ -1031,7 +1064,7 @@ async def main():
     base = serve()
     async with async_playwright() as pw:
         b = await pw.chromium.launch()
-        for t in (t_basics, t_check_and_value, t_auto_online, t_book_rating, t_community, t_exchange, t_events, t_batch_import, t_cover, t_listen, t_sync, t_silent_login, t_welcome, t_feedback, t_loans, t_home):
+        for t in (t_basics, t_check_and_value, t_auto_online, t_book_rating, t_community, t_exchange, t_events, t_batch_import, t_cover, t_listen, t_pickback_genres, t_sync, t_silent_login, t_welcome, t_feedback, t_loans, t_home):
             try: await t(b, base)
             except Exception as e: check(t.__name__ + ' (eccezione)', False, repr(e)[:300])
         await b.close()
