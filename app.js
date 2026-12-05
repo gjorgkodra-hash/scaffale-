@@ -2,7 +2,7 @@
    App web installabile (PWA). Dati sul telefono + copia su Google Drive. */
 'use strict';
 
-const VERSION = '2.29.0';
+const VERSION = '2.29.1';
 const $ = (s, el = document) => el.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const uid = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2));
@@ -553,44 +553,58 @@ function crateLoad(img) {
   if (img.dataset.src) { img.src = img.dataset.src; img.removeAttribute('data-src'); }
   else if (img.dataset.photo && !img.dataset.ok) { img.dataset.ok = 1; photoURL(img.dataset.photo).then(u => { if (u) { img.src = u; img.hidden = false; } }); }
 }
-// prepara una cassa: posizioni di riposo, eventi del dito/mouse, disegno a ogni fotogramma
+// prepara una cassa: posizioni di riposo, eventi, disegno a ogni fotogramma.
+// Dinamica: è il movimento a sfogliare. Mentre la cassa scorre tutti i pezzi si inclinano e si allargano mostrando la copertina
+// (più veloce scorri, più si aprono; di più al centro e sotto il dito); quando ti fermi tornano dorsi.
 function crateInit(c) {
   const els = [...c.querySelectorAll('.crec')]; let r = 12;
   const items = els.map(el => { const cs = el.style; const it = { el, box: el.firstElementChild, W: parseFloat(cs.getPropertyValue('--W')), D: parseFloat(cs.getPropertyValue('--D')), r, x: NaN }; r += it.D + 3; return it; });
   c.firstElementChild.style.width = (r + 12) + 'px';
-  const st = c._st = { items, fx: 0, amp: 0, target: 0, raf: 0, hold: 0 };
+  const st = c._st = { items, a: 0, v: 0, touch: 0, touchT: 0, fx: null, lastSL: c.scrollLeft, lastT: performance.now(), raf: 0, hold: 0 };
   const kick = () => { if (!st.raf) st.raf = requestAnimationFrame(() => { st.raf = 0; crateFrame(c); }); };
-  const open = x => { if (REDUCE()) return; st.fx = x - c.getBoundingClientRect().left; st.target = 1; clearTimeout(st.hold); kick(); };
-  const close = ms => { clearTimeout(st.hold); st.hold = setTimeout(() => { st.target = 0; kick(); }, ms); };
-  c.addEventListener('touchstart', e => open(e.touches[0].clientX), { passive: true });
-  c.addEventListener('touchmove', e => open(e.touches[0].clientX), { passive: true });
-  c.addEventListener('touchend', () => close(900), { passive: true });
-  c.addEventListener('pointermove', e => { if (e.pointerType === 'mouse') { open(e.clientX); close(1400); } });
-  c.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') close(150); });
-  c.addEventListener('scroll', kick, { passive: true });
+  const finger = (x, on) => { if (REDUCE()) return; st.fx = x - c.getBoundingClientRect().left; st.touchT = on ? 1 : 0; clearTimeout(st.hold); kick(); };
+  const release = ms => { clearTimeout(st.hold); st.hold = setTimeout(() => { st.touchT = 0; kick(); }, ms); };
+  c.addEventListener('touchstart', e => finger(e.touches[0].clientX, 1), { passive: true });
+  c.addEventListener('touchmove', e => finger(e.touches[0].clientX, 1), { passive: true });
+  c.addEventListener('touchend', () => release(250), { passive: true });
+  c.addEventListener('touchcancel', () => release(250), { passive: true });
+  c.addEventListener('pointermove', e => { if (e.pointerType === 'mouse') { finger(e.clientX, 1); release(900); } });
+  c.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') release(100); });
+  // velocità di scorrimento (anche con l'inerzia del telefono e la rotella del mouse)
+  c.addEventListener('scroll', () => {
+    const t = performance.now(), dt = Math.max(8, t - st.lastT), dv = (c.scrollLeft - st.lastSL) / dt;
+    st.v = st.v * 0.5 + dv * 0.5; st.lastSL = c.scrollLeft; st.lastT = t; kick();
+  }, { passive: true });
   st.kick = kick; crateFrame(c);
 }
 function crateFrame(c) {
   const st = c._st; if (!st || !c.isConnected) return;
-  st.amp += (st.target - st.amp) * 0.2; if (Math.abs(st.target - st.amp) < 0.01) st.amp = st.target;
-  const sl = c.scrollLeft, vw = c.clientWidth, fx = sl + st.fx, R = 84, rad = Math.PI / 180;
+  if (performance.now() - st.lastT > 60) st.v *= 0.8; // niente scroll da un po': rallenta
+  const target = REDUCE() ? 0 : Math.min(1, Math.abs(st.v) / 0.9);
+  st.a += (target - st.a) * (target > st.a ? 0.35 : 0.12); // si apre in fretta, si richiude con calma
+  st.touch += (st.touchT - st.touch) * 0.25;
+  if (st.a < 0.005 && target === 0) st.a = 0; if (Math.abs(st.touch - st.touchT) < 0.005) st.touch = st.touchT;
+  const sl = c.scrollLeft, vw = c.clientWidth, rad = Math.PI / 180;
+  const cx = sl + vw / 2, fx = st.fx == null ? cx : sl + st.fx;
+  const anchor = st.touch > 0.05 ? fx : cx; // il punto che resta fermo mentre la fila si allarga
+  const Rc = vw * 0.45, Rf = 84;
   let C = 0, Cf = 0;
   for (const it of st.items) {
-    const d = it.r + it.D / 2 - fx;
-    const f = st.amp ? st.amp * Math.exp(-(d * d) / (R * R)) : 0;
-    const th = 90 - 36 * f; // da dorso (90°) a copertina inclinata (54°)
-    const extra = f > 0.002 ? Math.max(0, it.D * Math.sin(th * rad) + it.W * Math.cos(th * rad) - it.D) + 8 * f : 0;
-    it.th = th; it.C = C; if (d < 0) Cf += extra; C += extra;
+    const m = it.r + it.D / 2, dc = m - cx, df = m - fx;
+    const f = Math.min(1, st.a * (0.45 + 0.55 * Math.exp(-(dc * dc) / (Rc * Rc))) + st.touch * 0.75 * Math.exp(-(df * df) / (Rf * Rf)));
+    const th = 90 - 46 * f; // da dorso (90°) a copertina inclinata (44°)
+    const extra = f > 0.002 ? Math.max(0, it.D * Math.sin(th * rad) + it.W * Math.cos(th * rad) - it.D) * 0.5 + 4 * f : 0; // i pezzi si sovrappongono come in una vera cassa
+    it.th = th; it.C = C; if (m < anchor) Cf += extra; C += extra;
   }
   for (const it of st.items) {
     const x = Math.round((it.r + it.C - Cf) * 10) / 10;
-    if (x < sl - 400 || x > sl + vw + 400) continue;
+    if (x < sl - 500 || x > sl + vw + 500) continue;
     if (x !== it.x) { it.el.style.transform = `translate3d(${x}px,0,0)`; it.x = x; }
     const th = Math.round(it.th * 10) / 10;
     if (th !== it.thw) { it.box.style.transform = `perspective(900px) rotateY(${th}deg)`; it.thw = th; }
-    if (!it.loaded && x > sl - 160 && x < sl + vw + 160) { it.loaded = 1; it.el.querySelectorAll('img').forEach(crateLoad); }
+    if (!it.loaded && x > sl - 200 && x < sl + vw + 200) { it.loaded = 1; it.el.querySelectorAll('img').forEach(crateLoad); }
   }
-  if (st.amp !== st.target) st.kick();
+  if (st.a > 0 || target > 0 || st.touch !== st.touchT || Math.abs(st.v) > 0.01) st.kick();
 }
 function cratesInit(root) { root.querySelectorAll('[data-crate]').forEach(crateInit); }
 
@@ -2725,6 +2739,9 @@ function showUpdateBar() {
   document.body.appendChild(b);
 }
 const NEWS = {
+  '2.29.1': [
+    ['Sfogliare più naturale', "Nelle casse è lo scorrere a sfogliare: mentre scorri i dischi si inclinano e si sovrappongono mostrando le copertine, più veloce vai più si aprono; quando ti fermi tornano dorsi."],
+  ],
   '2.29': [
     ['Sfoglia la cassa', "Nella vista Scaffale ogni categoria è una cassa che scorre in orizzontale: passa il dito sui dorsi e i dischi (e i libri) si girano mostrando la copertina, come sfogliare una cassa in negozio. Tocca quello che cerchi per tirarlo fuori."],
   ],
