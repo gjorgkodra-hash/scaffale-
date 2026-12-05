@@ -317,6 +317,8 @@
     ['Alcune fonti non hanno risposto: riprovo tra poco.', "Some sources didn't respond: I'll try again shortly.", 'Algunas fuentes no han respondido: lo reintento en breve.'],
     // 2.25: fascia di prezzo sulle copertine
     ['da', 'from', 'desde'],
+    ['Dorsi leggibili', 'Readable spines', 'Lomos legibles'],
+    ["Nella cassa a tutto schermo i dorsi sono più larghi: titolo e artista si leggono anche in orizzontale.", 'In the full-screen crate the spines are wider: title and artist are readable in landscape too.', 'En la caja a pantalla completa los lomos son más anchos: título y artista se leen también en horizontal.'],
     ['Sfoglia più fluido', 'Smoother browsing', 'Hojear más fluido'],
     ["Nella cassa a tutto schermo il dito ora trascina i dischi come uno scorrimento normale (con l'inerzia) e la cassa si apre nel punto che hai toccato. Molto più leggero sul telefono: in 3D solo i dischi aperti.", 'In the full-screen crate your finger now drags the records like a normal scroll (with momentum) and the crate opens where you touched. Much lighter on the phone: only the open records are in 3D.', 'En la caja a pantalla completa el dedo ahora arrastra los discos como un desplazamiento normal (con inercia) y la caja se abre donde tocaste. Mucho más ligero en el teléfono: solo los discos abiertos van en 3D.'],
     ['Sfoglia a tutto schermo', 'Browse full screen', 'Hojear a pantalla completa'],

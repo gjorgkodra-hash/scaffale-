@@ -2,7 +2,7 @@
    App web installabile (PWA). Dati sul telefono + copia su Google Drive. */
 'use strict';
 
-const VERSION = '2.30.1';
+const VERSION = '2.30.2';
 const $ = (s, el = document) => el.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const uid = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2));
@@ -645,7 +645,8 @@ function digLayout(ov) {
     const t = it.tipo, k = it.id;
     const h = t === 'vinile' ? (it.small ? H * 0.6 : H) : t === 'cd' ? H * 0.68 : t === 'cassetta' ? H * 0.56 : t === 'film' ? H * 0.9 : H * (0.78 + hashN(k + 'h', 14) / 100);
     const w = t === 'vinile' || t === 'cd' ? h : t === 'cassetta' ? h * 0.64 : t === 'film' ? h * 0.7 : h * 0.66;
-    const d = t === 'vinile' ? Math.max(7, H * 0.035) : t === 'cd' ? Math.max(8, H * 0.05) : t === 'cassetta' ? Math.max(8, H * 0.05) : t === 'film' ? Math.max(9, H * 0.06) : Math.max(10, H * (0.06 + hashN(k, 6) / 100));
+    // dorsi larghi abbastanza da leggere titolo e artista (prima erano troppo sottili in orizzontale)
+    const d = t === 'vinile' ? Math.max(20, Math.min(26, H * 0.085)) : t === 'cd' || t === 'cassetta' ? 20 : t === 'film' ? 22 : Math.max(22, Math.min(34, H * (0.09 + hashN(k, 6) / 100)));
     Object.assign(it, { W: Math.round(w), H: Math.round(h), D: Math.round(d), r });
     it.el.style.setProperty('--W', it.W + 'px'); it.el.style.setProperty('--H', it.H + 'px'); it.el.style.setProperty('--D', it.D + 'px');
     r += it.D + 1;
@@ -2865,6 +2866,9 @@ function showUpdateBar() {
   document.body.appendChild(b);
 }
 const NEWS = {
+  '2.30.2': [
+    ['Dorsi leggibili', "Nella cassa a tutto schermo i dorsi sono più larghi: titolo e artista si leggono anche in orizzontale."],
+  ],
   '2.30.1': [
     ['Sfoglia più fluido', "Nella cassa a tutto schermo il dito ora trascina i dischi come uno scorrimento normale (con l'inerzia) e la cassa si apre nel punto che hai toccato. Molto più leggero sul telefono: in 3D solo i dischi aperti."],
   ],
