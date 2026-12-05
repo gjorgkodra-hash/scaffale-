@@ -317,9 +317,12 @@
     ['Alcune fonti non hanno risposto: riprovo tra poco.', "Some sources didn't respond: I'll try again shortly.", 'Algunas fuentes no han respondido: lo reintento en breve.'],
     // 2.25: fascia di prezzo sulle copertine
     ['da', 'from', 'desde'],
+    ['Sfoglia la cassa', 'Flip through the crate', 'Hojea la caja'],
+    ["Nella vista Scaffale ogni categoria è una cassa che scorre in orizzontale: passa il dito sui dorsi e i dischi (e i libri) si girano mostrando la copertina, come sfogliare una cassa in negozio. Tocca quello che cerchi per tirarlo fuori.", 'In Shelf view every category is a crate that scrolls sideways: run your finger along the spines and the records (and books) turn to show their covers, like flipping through a crate in a shop. Tap the one you want to pull it out.', 'En la vista Estantería cada categoría es una caja que se desplaza en horizontal: pasa el dedo por los lomos y los discos (y libros) se giran mostrando la portada, como hojear una caja en una tienda. Toca el que buscas para sacarlo.'],
     ['Griglia', 'Grid', 'Cuadrícula'],
     ['Scaffale', 'Shelf', 'Estantería'],
     ['Tocca un dorso per tirarlo fuori', 'Tap a spine to pull it out', 'Toca un lomo para sacarlo'],
+    ['Scorri col dito sui dorsi per sfogliarli · tocca per tirare fuori', 'Run your finger along the spines to flip through · tap to pull one out', 'Pasa el dedo por los lomos para hojearlos · toca para sacar uno'],
     ['Rimetti a posto', 'Put it back', 'Devolver a su sitio'],
     ['Apri la scheda', 'Open details', 'Abrir la ficha'],
     ['Vista Scaffale', 'Shelf view', 'Vista Estantería'],

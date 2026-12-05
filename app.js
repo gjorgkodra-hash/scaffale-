@@ -2,7 +2,7 @@
    App web installabile (PWA). Dati sul telefono + copia su Google Drive. */
 'use strict';
 
-const VERSION = '2.28.0';
+const VERSION = '2.29.0';
 const $ = (s, el = document) => el.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const uid = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2));
@@ -507,7 +507,7 @@ function renderGrid() {
   const seg = $('#layoutSeg'); if (seg) seg.style.visibility = S.filter === 'valore' ? 'hidden' : '';
   g.className = 'grid';
   if (S.filter === 'valore') { g.innerHTML = valueTableHTML(L); hydratePhotos(g); return; }
-  if (S.layout === 'shelf') { g.className = 'shelf'; g.innerHTML = shelfHTML(L, g.clientWidth); hydratePhotos(g); priceFill(); return; }
+  if (S.layout === 'shelf') { g.className = 'shelf'; g.innerHTML = shelfHTML(L); cratesInit(g); priceFill(); return; }
   const label = i => { const T = TIPI[i.tipo]; if (!T) return ''; const f = i.formato || ''; return f && f.toLowerCase().startsWith(T.label.toLowerCase()) ? f : [T.label, f].filter(Boolean).join(' · '); };
   g.innerHTML = L.map(i => `
     <button class="card t-${esc(i.tipo)}" data-a="open" data-id="${esc(i.id)}" data-card="${esc(i.id)}">
@@ -521,33 +521,78 @@ function renderGrid() {
   priceFill();
 }
 
-/* ── Vista Scaffale: dorsi su ripiani; tocchi un dorso e lo tiri fuori come un vero disco o libro ── */
+/* ── Vista Scaffale: casse di dischi e ripiani di libri da sfogliare col dito; tocchi un pezzo e lo tiri fuori ── */
 const hashN = (s, n) => { let h = 2166136261; for (const c of String(s)) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return Math.abs(h) % n; };
 const SPINE_BG = ['#2d3a4a', '#5b2a2a', '#2f4a3a', '#4a3d2a', '#3b2d4a', '#1f3b44', '#553322', '#2b2b2b', '#4a2a3d', '#33402a'];
-// misure del dorso in px: un LP è alto e sottile, un CD più basso, i libri cambiano un po' l'uno dall'altro
-function spineSize(i) {
+// Cassa dei dischi: in riposo vedi i dorsi; dove passi il dito i pezzi si girano e mostrano la copertina, come sfogliare una cassa in negozio
+// misure in px: W×H copertina, D dorso
+function crateSize(i) {
   const f = String(i.formato || '').toLowerCase(), k = i.id || i.titolo || '';
-  if (i.tipo === 'vinile') return /7"|7''|45 giri|single/.test(f) ? { w: 18, h: 120 } : /10"|10''/.test(f) ? { w: 22, h: 160 } : { w: 26 + hashN(k, 6), h: 196 };
-  if (i.tipo === 'cd') return { w: 22, h: 128 };
-  if (i.tipo === 'cassetta') return { w: 20, h: 104 };
-  if (i.tipo === 'film') return { w: 24, h: 172 };
-  return { w: 24 + hashN(k, 20), h: 150 + hashN(k + 'h', 48) };
+  if (i.tipo === 'vinile') return /7"|7''|45 giri|single/.test(f) ? { W: 96, H: 96, D: 12 } : { W: 140, H: 140, D: 18 + hashN(k, 6) };
+  if (i.tipo === 'cd') return { W: 108, H: 108, D: 16 };
+  if (i.tipo === 'cassetta') return { W: 66, H: 104, D: 16 };
+  if (i.tipo === 'film') return { W: 112, H: 160, D: 20 };
+  const H = 150 + hashN(k + 'h', 36); return { W: Math.round(H * 0.66), H, D: 20 + hashN(k, 18) };
 }
-function spineHTML(i) {
-  const z = spineSize(i);
-  const img = i.foto && i.foto[0] ? `<img class="sbg" data-photo="${esc(i.foto[0])}" alt="" hidden>` : i.coverUrl ? `<img class="sbg" src="${esc(i.coverUrl)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">` : '';
-  return `<button class="spine t-${esc(i.tipo)}" data-a="pull" data-id="${esc(i.id)}" style="width:${z.w}px;height:${z.h}px;--sb:${SPINE_BG[hashN(i.titolo || i.id, SPINE_BG.length)]}" aria-label="${esc([i.titolo, i.autore].filter(Boolean).join(' – '))}">
-    ${img}<span class="slab" translate="no"><b>${esc(i.titolo || tr('Senza titolo'))}</b>${i.autore ? `<i>${esc(i.autore)}</i>` : ''}</span></button>`;
+const coverSrcAttr = i => i.foto && i.foto[0] ? `data-photo="${esc(i.foto[0])}" hidden` : i.coverUrl ? `data-src="${esc(i.coverUrl)}"` : '';
+function crateItemHTML(i) {
+  const z = crateSize(i), src = coverSrcAttr(i);
+  return `<button class="crec t-${esc(i.tipo)}" data-a="pull" data-id="${esc(i.id)}" style="--W:${z.W}px;--H:${z.H}px;--D:${z.D}px;--sb:${SPINE_BG[hashN(i.titolo || i.id, SPINE_BG.length)]}" aria-label="${esc([i.titolo, i.autore].filter(Boolean).join(' – '))}">
+    <span class="cbox"><span class="pface side">${src ? `<img class="sbg" ${src} alt="" referrerpolicy="no-referrer" onerror="this.remove()">` : ''}<span class="slab" translate="no"><b>${esc(i.titolo || tr('Senza titolo'))}</b>${i.autore ? `<i>${esc(i.autore)}</i>` : ''}</span></span>
+    <span class="pface front"><span class="ph t-${esc(i.tipo)}"><span>${esc(i.titolo || '')}</span></span>${src ? `<img ${src} alt="" referrerpolicy="no-referrer" onerror="this.remove()">` : ''}</span></span></button>`;
 }
-function shelfHTML(L, width) {
-  const W = Math.max(200, (width || 360) - 32), gap = 3, rows = [];
-  let row = [], used = 0;
-  for (const i of L) { const w = spineSize(i).w + gap; if (row.length && used + w > W) { rows.push(row); row = []; used = 0; } row.push(i); used += w; }
-  if (row.length) rows.push(row);
-  return rows.map(r => `<div class="shelfrow">${r.map(spineHTML).join('')}</div>`).join('') + `<p class="note shelfhint">Tocca un dorso per tirarlo fuori</p>`;
+function shelfHTML(L) {
+  const groups = S.filter === 'tutti' ? Object.keys(TIPI).map(t => [t, L.filter(i => i.tipo === t)]).filter(g => g[1].length) : [[null, L]];
+  return groups.map(([t, items]) => {
+    const H = Math.max(...items.map(i => crateSize(i).H));
+    return `${t ? `<h3 class="crate-h">${esc(TIPI[t].plural)} <b>${items.length}</b></h3>` : ''}<div class="crate" data-crate><div class="crate-in" style="height:${H + 26}px">${items.map(crateItemHTML).join('')}</div></div>`;
+  }).join('') + `<p class="note shelfhint">Scorri col dito sui dorsi per sfogliarli · tocca per tirare fuori</p>`;
 }
-let shelfResize = 0;
-window.addEventListener('resize', () => { clearTimeout(shelfResize); shelfResize = setTimeout(() => { if (S.view === 'list' && S.layout === 'shelf' && !$('.pullov')) renderGrid(); }, 200); });
+const REDUCE = () => window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+function crateLoad(img) {
+  if (img.dataset.src) { img.src = img.dataset.src; img.removeAttribute('data-src'); }
+  else if (img.dataset.photo && !img.dataset.ok) { img.dataset.ok = 1; photoURL(img.dataset.photo).then(u => { if (u) { img.src = u; img.hidden = false; } }); }
+}
+// prepara una cassa: posizioni di riposo, eventi del dito/mouse, disegno a ogni fotogramma
+function crateInit(c) {
+  const els = [...c.querySelectorAll('.crec')]; let r = 12;
+  const items = els.map(el => { const cs = el.style; const it = { el, box: el.firstElementChild, W: parseFloat(cs.getPropertyValue('--W')), D: parseFloat(cs.getPropertyValue('--D')), r, x: NaN }; r += it.D + 3; return it; });
+  c.firstElementChild.style.width = (r + 12) + 'px';
+  const st = c._st = { items, fx: 0, amp: 0, target: 0, raf: 0, hold: 0 };
+  const kick = () => { if (!st.raf) st.raf = requestAnimationFrame(() => { st.raf = 0; crateFrame(c); }); };
+  const open = x => { if (REDUCE()) return; st.fx = x - c.getBoundingClientRect().left; st.target = 1; clearTimeout(st.hold); kick(); };
+  const close = ms => { clearTimeout(st.hold); st.hold = setTimeout(() => { st.target = 0; kick(); }, ms); };
+  c.addEventListener('touchstart', e => open(e.touches[0].clientX), { passive: true });
+  c.addEventListener('touchmove', e => open(e.touches[0].clientX), { passive: true });
+  c.addEventListener('touchend', () => close(900), { passive: true });
+  c.addEventListener('pointermove', e => { if (e.pointerType === 'mouse') { open(e.clientX); close(1400); } });
+  c.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') close(150); });
+  c.addEventListener('scroll', kick, { passive: true });
+  st.kick = kick; crateFrame(c);
+}
+function crateFrame(c) {
+  const st = c._st; if (!st || !c.isConnected) return;
+  st.amp += (st.target - st.amp) * 0.2; if (Math.abs(st.target - st.amp) < 0.01) st.amp = st.target;
+  const sl = c.scrollLeft, vw = c.clientWidth, fx = sl + st.fx, R = 84, rad = Math.PI / 180;
+  let C = 0, Cf = 0;
+  for (const it of st.items) {
+    const d = it.r + it.D / 2 - fx;
+    const f = st.amp ? st.amp * Math.exp(-(d * d) / (R * R)) : 0;
+    const th = 90 - 36 * f; // da dorso (90°) a copertina inclinata (54°)
+    const extra = f > 0.002 ? Math.max(0, it.D * Math.sin(th * rad) + it.W * Math.cos(th * rad) - it.D) + 8 * f : 0;
+    it.th = th; it.C = C; if (d < 0) Cf += extra; C += extra;
+  }
+  for (const it of st.items) {
+    const x = Math.round((it.r + it.C - Cf) * 10) / 10;
+    if (x < sl - 400 || x > sl + vw + 400) continue;
+    if (x !== it.x) { it.el.style.transform = `translate3d(${x}px,0,0)`; it.x = x; }
+    const th = Math.round(it.th * 10) / 10;
+    if (th !== it.thw) { it.box.style.transform = `perspective(900px) rotateY(${th}deg)`; it.thw = th; }
+    if (!it.loaded && x > sl - 160 && x < sl + vw + 160) { it.loaded = 1; it.el.querySelectorAll('img').forEach(crateLoad); }
+  }
+  if (st.amp !== st.target) st.kick();
+}
+function cratesInit(root) { root.querySelectorAll('[data-crate]').forEach(crateInit); }
 
 // Tira fuori: l'oggetto esce dal ripiano, si gira verso di te; il vinile scivola fuori dalla busta
 function pullOut(el) {
@@ -2680,6 +2725,9 @@ function showUpdateBar() {
   document.body.appendChild(b);
 }
 const NEWS = {
+  '2.29': [
+    ['Sfoglia la cassa', "Nella vista Scaffale ogni categoria è una cassa che scorre in orizzontale: passa il dito sui dorsi e i dischi (e i libri) si girano mostrando la copertina, come sfogliare una cassa in negozio. Tocca quello che cerchi per tirarlo fuori."],
+  ],
   '2.28': [
     ['Vista Scaffale', "In Collezione, accanto all'ordinamento, il tasto con lo scaffale mostra dischi e libri come dorsi su un ripiano. Tocca un dorso per tirarlo fuori: si gira verso di te e il vinile scivola fuori dalla busta. «Rimetti a posto» lo riporta sul ripiano."],
   ],

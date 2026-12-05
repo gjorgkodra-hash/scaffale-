@@ -853,3 +853,22 @@ small button.mini, .cacts button.mini { display: inline; padding: 0; border: 0; 
 .pullinfo .row .btn { flex: 1; }
 @media (prefers-reduced-motion: reduce) { .spine { transition: none; } }
 .pullov { -webkit-backdrop-filter: blur(2px); backdrop-filter: blur(2px); }
+
+/* ── Casse da sfogliare (vista Scaffale) ── */
+.crate-h { margin: 16px 0 4px; font-family: var(--mono); font-size: 12px; font-weight: 500; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
+.crate-h b { font-weight: 500; opacity: .7; margin-left: 4px; }
+.crate { position: relative; margin: 0 -16px; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; overscroll-behavior-x: contain; -webkit-overflow-scrolling: touch;
+  background: linear-gradient(to bottom, #8a6440, #6b4a2e 45%, #4a3120) bottom / 100% 14px no-repeat, linear-gradient(to bottom, rgba(0,0,0,.16), rgba(0,0,0,.03) 45%, rgba(0,0,0,.1)); }
+.crate::-webkit-scrollbar { display: none; }
+.crate-in { position: relative; min-width: 100%; }
+.crec { position: absolute; left: 0; bottom: 14px; width: var(--D); height: var(--H); padding: 0; margin: 0; border: 0; background: none; cursor: pointer; will-change: transform; }
+.crec.out { visibility: hidden; }
+.cbox { position: absolute; left: 0; bottom: 0; display: block; width: var(--W); height: var(--H); transform-style: preserve-3d; transform-origin: left center; transform: perspective(900px) rotateY(90deg); will-change: transform; }
+.cbox .pface { display: block; }
+.cbox .pface.front { box-shadow: -6px 0 14px rgba(0,0,0,.35); border-radius: 2px; }
+.cbox .pface.side { box-shadow: inset 1px 0 rgba(255,255,255,.18), inset -2px 0 rgba(0,0,0,.35); }
+.crec.t-libro .pface.side::before, .crec.t-libro .pface.side::after { content: ""; position: absolute; left: 2px; right: 2px; height: 2px; background: rgba(230,200,120,.55); z-index: 1; }
+.crec.t-libro .pface.side::before { top: 10px; } .crec.t-libro .pface.side::after { bottom: 10px; }
+.crec.t-cd .pface.side, .crec.t-cassetta .pface.side { box-shadow: inset 2px 0 rgba(255,255,255,.35), inset -2px 0 rgba(0,0,0,.4); }
+.crec.t-cd .slab i, .crec.t-cassetta .slab i { display: none; }
+.crec.t-cd .slab b, .crec.t-cassetta .slab b { font-size: 10px; }
