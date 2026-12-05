@@ -2,7 +2,7 @@
    App web installabile (PWA). Dati sul telefono + copia su Google Drive. */
 'use strict';
 
-const VERSION = '2.30.0';
+const VERSION = '2.30.1';
 const $ = (s, el = document) => el.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const uid = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2));
@@ -616,8 +616,8 @@ function cratesInit(root) { root.querySelectorAll('[data-crate]').forEach(crateI
 function digItemHTML(i) {
   const src = coverSrcAttr(i);
   return `<div class="drec t-${esc(i.tipo)}" data-id="${esc(i.id)}" style="--sb:${SPINE_BG[hashN(i.titolo || i.id, SPINE_BG.length)]}">
-    <div class="dbox"><div class="dface side">${src ? `<img class="sbg" ${src} alt="" referrerpolicy="no-referrer" onerror="this.remove()">` : ''}<span class="slab" translate="no"><b>${esc(i.titolo || tr('Senza titolo'))}</b>${i.autore ? `<i>${esc(i.autore)}</i>` : ''}</span></div>
-    <div class="dface front"><span class="ph t-${esc(i.tipo)}"><span>${esc(i.titolo || '')}</span></span>${src ? `<img ${src} alt="" referrerpolicy="no-referrer" onerror="this.remove()">` : ''}</div></div></div>`;
+    <div class="dbox"><div class="dface side">${src ? `<img class="sbg" ${src} alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="this.remove()">` : ''}<span class="slab" translate="no"><b>${esc(i.titolo || tr('Senza titolo'))}</b>${i.autore ? `<i>${esc(i.autore)}</i>` : ''}</span></div>
+    <div class="dface front"><span class="ph t-${esc(i.tipo)}"><span>${esc(i.titolo || '')}</span></span>${src ? `<img ${src} alt="" decoding="async" referrerpolicy="no-referrer" onerror="this.remove()">` : ''}</div></div></div>`;
 }
 function digOpen(tipo) {
   const L = filtered().filter(i => !tipo || i.tipo === tipo); if (!L.length || $('.digov')) return;
@@ -650,87 +650,88 @@ function digLayout(ov) {
     it.el.style.setProperty('--W', it.W + 'px'); it.el.style.setProperty('--H', it.H + 'px'); it.el.style.setProperty('--D', it.D + 'px');
     r += it.D + 1;
   }
-  st.total = r; st.sw = sw; st.L = Math.max(80, sw * 0.24);
+  st.total = r; st.sw = sw; st.L = Math.max(70, sw * 0.17);
   ov.querySelector('.digrow').style.bottom = Math.round(Math.max(48, (sh - H) / 2 - 10)) + 'px'; // dischi al centro, ripiano sotto
   st.off = Math.max(Math.min(st.off, st.total - sw * 0.5), -sw * 0.5);
   if (st.first) { st.off = Math.min(0, (st.total - sw) / 2) - 20; st.first = false; }
+  st.items.forEach(it => { it.xw = null; it.thw = null; });
   digFrame(ov);
 }
 function digInit(ov) {
   const row = ov.querySelector('.digrow'), stage = ov.querySelector('.digstage');
-  const items = [...row.children].map(el => { const it = byId(el.dataset.id) || {}; return { el, box: el.firstElementChild, id: it.id, tipo: it.tipo, small: /7"|45 giri|single/i.test(it.formato || ''), x: NaN, thw: NaN, mir: false }; });
-  const st = ov._st = { items, off: 0, fx: 0, amp: 0, ampT: 0, raf: 0, first: true, down: null, edge: 0, vel: 0 };
+  const items = [...row.children].map((el, n) => { const it = byId(el.dataset.id) || {}; return { el, box: el.firstElementChild, n, id: it.id, tipo: it.tipo, small: /7"|45 giri|single/i.test(it.formato || ''), flat: null }; });
+  const st = ov._st = { items, off: 0, fx: 0, amp: 0, ampT: 0, raf: 0, first: true, down: null, vel: 0, anchor: null };
   const kick = () => { if (!st.raf) st.raf = requestAnimationFrame(() => { st.raf = 0; digFrame(ov); }); };
   st.kick = kick;
   const loc = e => e.clientX - stage.getBoundingClientRect().left;
+  // il dito trascina la cassa (come uno scorrimento normale, con l'inerzia) e la apre nel punto dove l'hai appoggiato
   stage.addEventListener('pointerdown', e => {
-    stage.setPointerCapture(e.pointerId);
-    st.down = { x: e.clientX, y: e.clientY, t: performance.now(), moved: false };
-    st.fx = loc(e); st.ampT = REDUCE() ? 0 : 1; kick();
+    try { stage.setPointerCapture(e.pointerId); } catch (er) {}
+    const x = loc(e);
+    st.down = { x0: x, off0: st.off, t: performance.now(), moved: false, lx: x, lt: performance.now() };
+    st.vel = 0; st.fx = x; st.anchor = st.off + x; st.ampT = REDUCE() ? 0 : 1; kick();
   });
   stage.addEventListener('pointermove', e => {
-    if (!st.down) { if (e.pointerType === 'mouse') { st.fx = loc(e); st.ampT = REDUCE() ? 0 : 1; kick(); } return; }
-    if (Math.abs(e.clientX - st.down.x) > 6) st.down.moved = true;
-    const nx = loc(e); st.vel = nx - st.fx; st.fx = nx; kick();
+    const x = loc(e);
+    if (!st.down) { if (e.pointerType === 'mouse') { st.fx = x; st.anchor = st.off + x; st.ampT = REDUCE() ? 0 : 1; kick(); } return; }
+    const d = st.down, t = performance.now();
+    if (Math.abs(x - d.x0) > 6) d.moved = true;
+    st.off = d.off0 - (x - d.x0); st.fx = x;
+    st.vel = 0.7 * st.vel + 0.3 * ((d.lx - x) / Math.max(8, t - d.lt)) * 16; d.lx = x; d.lt = t;
+    kick();
   });
   const up = e => {
     const d = st.down; st.down = null; if (!d) return;
     if (!d.moved && performance.now() - d.t < 600) { // tocco: tiro fuori il disco sotto il dito
-      const at = st.off + loc(e); let best = null, bd = 1e9;
-      for (const it of st.items) { const dd = Math.abs(it.r + it.D / 2 - at); if (dd < bd) { bd = dd; best = it; } }
-      if (best && bd < 40) { st.ampT = 0; pullOut(best.el); }
+      let best = null, bd = 1e9;
+      for (const it of st.items) { const dd = Math.abs(it.r + it.D / 2 - st.anchor); if (dd < bd) { bd = dd; best = it; } }
+      st.vel = 0; if (best && bd < 40) { st.ampT = 0; pullOut(best.el); kick(); return; }
     }
-    setTimeout(() => { if (!st.down) { st.ampT = 0; kick(); } }, 1200);
+    clearTimeout(st.ct); st.ct = setTimeout(() => { if (!st.down) { st.ampT = 0; kick(); } }, 700);
+    kick();
   };
   stage.addEventListener('pointerup', up); stage.addEventListener('pointercancel', up);
   stage.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse' && !st.down) { st.ampT = 0; kick(); } });
-  stage.addEventListener('wheel', e => { e.preventDefault(); st.off += (Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY); st.ampT = 1; kick(); clearTimeout(st.wt); st.wt = setTimeout(() => { st.ampT = 0; kick(); }, 700); }, { passive: false });
+  stage.addEventListener('wheel', e => { e.preventDefault(); st.off += (Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY); st.anchor = st.off + st.fx; kick(); }, { passive: false });
   st.onResize = () => digLayout(ov); window.addEventListener('resize', st.onResize);
   digLayout(ov);
 }
 function digFrame(ov) {
   const st = ov._st; if (!st || !ov.isConnected) return;
-  st.amp += (st.ampT - st.amp) * (st.ampT > st.amp ? 0.22 : 0.08);
+  st.amp += (st.ampT - st.amp) * (st.ampT > st.amp ? 0.25 : 0.1);
   if (Math.abs(st.amp - st.ampT) < 0.004) st.amp = st.ampT;
   const sw = st.sw, rad = Math.PI / 180;
-  // vicino ai bordi la cassa scorre da sola (più vicino, più veloce)
-  if (st.down) {
-    const e = sw * 0.16, p = st.fx < e ? -(1 - st.fx / e) : st.fx > sw - e ? (st.fx - (sw - e)) / e : 0;
-    st.off += p * 14;
-  }
-  st.off = Math.max(-sw * 0.5, Math.min(st.off, st.total - sw * 0.5));
-  const anchor = st.off + st.fx, gap = 22 * st.amp, A = 54;
-  // apertura per ogni disco: massima al dito, si attenua con la distanza
+  // inerzia dopo aver lasciato il dito: la cassa continua a scorrere e rallenta, il varco viaggia con lei
+  if (!st.down && Math.abs(st.vel) > 0.2) { st.off += st.vel; st.vel *= 0.94; st.anchor = st.off + st.fx; } else if (!st.down) st.vel = 0;
+  const lo = -sw * 0.45, hi = Math.max(lo, st.total - sw * 0.55);
+  if (st.off < lo || st.off > hi) { const t = Math.max(lo, Math.min(st.off, hi)); st.off += (t - st.off) * (st.down ? 0.5 : 0.25); st.vel *= 0.5; }
+  const anchor = st.anchor == null ? st.off + sw / 2 : st.anchor, fx = anchor - st.off;
+  const gap = 22 * st.amp, A = 54;
   for (const it of st.items) {
     const d = it.r + it.D / 2 - anchor, g = st.amp * Math.exp(-Math.abs(d) / st.L);
-    it.side = d < 0 ? -1 : 1; it.th = 90 - A * g;
-    it.extra = g > 0.003 ? Math.max(0, it.D * Math.sin(it.th * rad) + it.W * Math.cos(it.th * rad) - it.D) * 0.34 : 0;
+    it.side = d < 0 ? -1 : 1; it.g = g; it.th = 90 - A * g;
+    it.extra = g > 0.08 ? Math.max(0, it.D * Math.sin(it.th * rad) + it.W * Math.cos(it.th * rad) - it.D) * 0.34 : 0;
   }
-  // a destra del dito: ognuno spinto dalle copertine di quelli prima; a sinistra il contrario
   let acc = 0;
-  for (const it of st.items) if (it.side > 0) { it.x = st.fx + (it.r - anchor) + gap / 2 + acc; acc += it.extra; }
+  for (const it of st.items) if (it.side > 0) { it.x = fx + (it.r - anchor) + gap / 2 + acc; acc += it.extra; }
   acc = 0;
-  for (let n = st.items.length - 1; n >= 0; n--) { const it = st.items[n]; if (it.side < 0) { acc += it.extra; it.x = st.fx + (it.r - anchor) - gap / 2 - acc + it.extra; } }
+  for (let n = st.items.length - 1; n >= 0; n--) { const it = st.items[n]; if (it.side < 0) { acc += it.extra; it.x = fx + (it.r - anchor) - gap / 2 - acc + it.extra; } }
+  const N = st.items.length;
   for (const it of st.items) {
-    const vis = it.x > -it.W - 40 && it.x < sw + it.W + 40;
-    if (!vis) { if (!it.hidden) { it.el.style.visibility = 'hidden'; it.hidden = true; } continue; }
-    if (it.hidden) { it.el.style.visibility = ''; it.hidden = false; }
-    const mir = it.side < 0;
-    const x = Math.round(it.x * 10) / 10, th = Math.round(it.th * 10) / 10;
-    // stesso punto di fuga per tutti (il dito); per gli specchiati l'asse x locale è rovesciato
-    const po = Math.round(mir ? x + it.D - st.fx : st.fx - x);
-    const key = x + '|' + th + '|' + mir + '|' + po;
-    if (key !== it.key) {
-      it.key = key;
-      it.el.style.perspectiveOrigin = `${po}px 35%`;
-      it.el.style.zIndex = String(100000 - Math.round(Math.abs(it.r + it.D / 2 - (st.off + st.fx))));
-      it.el.style.transform = mir ? `translate3d(${x + it.D}px,0,0) scaleX(-1)` : `translate3d(${x}px,0,0)`;
-      it.box.style.transform = `rotateY(${th}deg)`;
-      if (mir !== it.mir) { it.el.classList.toggle('mir', mir); it.mir = mir; }
-    }
+    const vis = it.x > -it.W - 40 && it.x < sw + 40;
+    if (!vis) { if (!it.hidden) { it.el.style.display = 'none'; it.hidden = true; } continue; }
+    if (it.hidden) { it.el.style.display = ''; it.hidden = false; }
+    // chiusi (quasi tutti): un semplice dorso piatto, niente 3D; solo quelli vicino al dito diventano oggetti 3D
+    const flat = it.g <= 0.08, mir = !flat && it.side < 0;
+    const x = Math.round(it.x * 2) / 2;
+    if (flat !== it.flat) { it.el.classList.toggle('flat', flat); it.flat = flat; it.thw = null; if (flat) it.box.style.transform = ''; }
+    if (mir !== it.mir) { it.el.classList.toggle('mir', mir); it.mir = mir; it.xw = null; }
+    if (x !== it.xw) { it.el.style.transform = mir ? `translate3d(${x + it.D}px,0,0) scaleX(-1)` : `translate3d(${x}px,0,0)`; it.xw = x; }
+    if (!flat) { const th = Math.round(it.th * 2) / 2; if (th !== it.thw) { it.box.style.transform = `perspective(1000px) rotateY(${th}deg)`; it.thw = th; } }
+    const z = it.side > 0 ? 2 * N - it.n : it.n; if (z !== it.z) { it.el.style.zIndex = z; it.z = z; }
     if (!it.loaded) { it.loaded = 1; it.el.querySelectorAll('img').forEach(crateLoad); }
   }
-  if (st.amp !== st.ampT || st.down) st.kick();
+  if (st.amp !== st.ampT || st.down || Math.abs(st.vel) > 0.2 || st.off < lo || st.off > hi) st.kick();
 }
 
 // Tira fuori: l'oggetto esce dal ripiano, si gira verso di te; il vinile scivola fuori dalla busta
@@ -2864,6 +2865,9 @@ function showUpdateBar() {
   document.body.appendChild(b);
 }
 const NEWS = {
+  '2.30.1': [
+    ['Sfoglia più fluido', "Nella cassa a tutto schermo il dito ora trascina i dischi come uno scorrimento normale (con l'inerzia) e la cassa si apre nel punto che hai toccato. Molto più leggero sul telefono: in 3D solo i dischi aperti."],
+  ],
   '2.30': [
     ['Sfoglia a tutto schermo', "Nello Scaffale tocca «Sfoglia a tutto schermo»: la cassa riempie lo schermo (su Android si gira in orizzontale) con i dorsi fitti. Appoggia il dito e la cassa si apre lì, con i dischi che si piegano ai lati mostrando le copertine; muovi il dito per attraversarla, vicino ai bordi scorre da sola. Tocca un disco per tirarlo fuori."],
   ],

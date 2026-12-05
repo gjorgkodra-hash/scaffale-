@@ -317,6 +317,8 @@
     ['Alcune fonti non hanno risposto: riprovo tra poco.', "Some sources didn't respond: I'll try again shortly.", 'Algunas fuentes no han respondido: lo reintento en breve.'],
     // 2.25: fascia di prezzo sulle copertine
     ['da', 'from', 'desde'],
+    ['Sfoglia più fluido', 'Smoother browsing', 'Hojear más fluido'],
+    ["Nella cassa a tutto schermo il dito ora trascina i dischi come uno scorrimento normale (con l'inerzia) e la cassa si apre nel punto che hai toccato. Molto più leggero sul telefono: in 3D solo i dischi aperti.", 'In the full-screen crate your finger now drags the records like a normal scroll (with momentum) and the crate opens where you touched. Much lighter on the phone: only the open records are in 3D.', 'En la caja a pantalla completa el dedo ahora arrastra los discos como un desplazamiento normal (con inercia) y la caja se abre donde tocaste. Mucho más ligero en el teléfono: solo los discos abiertos van en 3D.'],
     ['Sfoglia a tutto schermo', 'Browse full screen', 'Hojear a pantalla completa'],
     ['Trascina il dito sui dorsi per aprire la cassa · tocca un disco per tirarlo fuori', 'Drag your finger over the spines to open the crate · tap a record to pull it out', 'Arrastra el dedo por los lomos para abrir la caja · toca un disco para sacarlo'],
     ['Gira il telefono in orizzontale per vederne di più', 'Turn your phone sideways to see more', 'Gira el teléfono en horizontal para ver más'],

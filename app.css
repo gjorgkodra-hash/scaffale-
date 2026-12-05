@@ -891,14 +891,14 @@ small button.mini, .cacts button.mini { display: inline; padding: 0; border: 0; 
 .digturn { display: none; }
 @media (orientation: portrait) { .digturn { display: block; } }
 .digrow { position: absolute; left: 0; right: 0; bottom: 14%; height: 0; }
-.drec { position: absolute; left: 0; bottom: 0; width: var(--D); height: var(--H); perspective: 1100px; transform-origin: left bottom; will-change: transform; }
+.drec { position: absolute; left: 0; bottom: 0; width: var(--D); height: var(--H); transform-origin: left bottom; }
 .drec.out { visibility: hidden !important; }
 .dbox { position: absolute; left: 0; bottom: 0; width: var(--W); height: var(--H); transform-style: preserve-3d; transform-origin: left center; transform: rotateY(90deg); }
 .dface { position: absolute; top: 0; left: 0; height: 100%; overflow: hidden; backface-visibility: hidden; }
 .dface.front { width: 100%; transform: translateZ(var(--D)); background: #222; box-shadow: -8px 0 18px rgba(0,0,0,.55), inset 0 0 0 1px rgba(255,255,255,.06); }
 .dface.front img, .dface.front .ph { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .dface.side { width: var(--D); transform-origin: left center; transform: rotateY(-90deg); background: var(--sb); box-shadow: inset 1px 0 rgba(255,255,255,.2), inset -1px 0 rgba(0,0,0,.5); }
-.dface.side .sbg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transform: scale(1.6); filter: blur(3px) saturate(1.3) brightness(.6); }
+.dface.side .sbg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: .5; }
 .dface.side .slab { position: absolute; inset: 8px 0; display: flex; align-items: center; justify-content: space-between; gap: 8px; writing-mode: vertical-rl; transform: rotate(180deg);
   color: #fff; text-shadow: 0 1px 2px rgba(0,0,0,.7); overflow: hidden; font-size: clamp(7px, calc(var(--D) * .62), 11px); }
 .dface.side .slab b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-height: 66%; font-weight: 700; }
@@ -913,3 +913,8 @@ small button.mini, .cacts button.mini { display: inline; padding: 0; border: 0; 
 @media (orientation: landscape) and (max-height: 500px) { .dighint { display: none; } .digtop { padding-top: 6px; } }
 
 .digturn { margin-top: 4px; opacity: .8; }
+
+/* dorsi chiusi: elementi piatti, senza 3D (molto più leggeri sul telefono) */
+.drec.flat .dbox { transform: none; transform-style: flat; width: var(--D); }
+.drec.flat .dface.front { display: none; }
+.drec.flat .dface.side { transform: none; }
