@@ -872,3 +872,44 @@ small button.mini, .cacts button.mini { display: inline; padding: 0; border: 0; 
 .crec.t-cd .pface.side, .crec.t-cassetta .pface.side { box-shadow: inset 2px 0 rgba(255,255,255,.35), inset -2px 0 rgba(0,0,0,.4); }
 .crec.t-cd .slab i, .crec.t-cassetta .slab i { display: none; }
 .crec.t-cd .slab b, .crec.t-cassetta .slab b { font-size: 10px; }
+
+/* ── Sfoglia a tutto schermo ── */
+.crate-hrow { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 14px; }
+.crate-hrow .crate-h { margin: 0; }
+.digbtn { display: inline-flex; align-items: center; gap: 6px; padding: 7px 12px; border-radius: 999px; background: var(--ink); color: var(--bg); font-size: 13px; font-weight: 600; }
+.digov { position: fixed; inset: 0; z-index: 55; display: flex; flex-direction: column; color: #f3efe6; user-select: none; -webkit-user-select: none;
+  background: radial-gradient(ellipse at 50% 30%, #3a332c 0%, #1d1915 55%, #0f0d0b 100%); }
+.digtop { display: flex; align-items: center; gap: 10px; padding: calc(env(safe-area-inset-top) + 10px) 16px 4px; font-size: 15px; }
+.digtop b { font-weight: 700; letter-spacing: .02em; }
+.digtop span { font-family: var(--mono); font-size: 12px; opacity: .6; }
+.digtop .iconbtn { margin-left: auto; color: #f3efe6; background: rgba(255,255,255,.08); }
+.digstage { position: relative; flex: 1; overflow: hidden; touch-action: none; cursor: grab; }
+.digstage:active { cursor: grabbing; }
+/* il bordo della cassa: legno davanti, ombra dietro */
+.digrow::after { content: ""; position: absolute; left: 0; right: 0; top: -6px; height: 42px; z-index: 100001; pointer-events: none;
+  background: linear-gradient(to bottom, #7a5534, #5a3d24 40%, #3b2817); box-shadow: 0 -10px 24px rgba(0,0,0,.55), 0 14px 24px rgba(0,0,0,.5); }
+.digturn { display: none; }
+@media (orientation: portrait) { .digturn { display: block; } }
+.digrow { position: absolute; left: 0; right: 0; bottom: 14%; height: 0; }
+.drec { position: absolute; left: 0; bottom: 0; width: var(--D); height: var(--H); perspective: 1100px; transform-origin: left bottom; will-change: transform; }
+.drec.out { visibility: hidden !important; }
+.dbox { position: absolute; left: 0; bottom: 0; width: var(--W); height: var(--H); transform-style: preserve-3d; transform-origin: left center; transform: rotateY(90deg); }
+.dface { position: absolute; top: 0; left: 0; height: 100%; overflow: hidden; backface-visibility: hidden; }
+.dface.front { width: 100%; transform: translateZ(var(--D)); background: #222; box-shadow: -8px 0 18px rgba(0,0,0,.55), inset 0 0 0 1px rgba(255,255,255,.06); }
+.dface.front img, .dface.front .ph { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.dface.side { width: var(--D); transform-origin: left center; transform: rotateY(-90deg); background: var(--sb); box-shadow: inset 1px 0 rgba(255,255,255,.2), inset -1px 0 rgba(0,0,0,.5); }
+.dface.side .sbg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transform: scale(1.6); filter: blur(3px) saturate(1.3) brightness(.6); }
+.dface.side .slab { position: absolute; inset: 8px 0; display: flex; align-items: center; justify-content: space-between; gap: 8px; writing-mode: vertical-rl; transform: rotate(180deg);
+  color: #fff; text-shadow: 0 1px 2px rgba(0,0,0,.7); overflow: hidden; font-size: clamp(7px, calc(var(--D) * .62), 11px); }
+.dface.side .slab b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-height: 66%; font-weight: 700; }
+.dface.side .slab i { font-style: normal; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-height: 30%; opacity: .8; text-transform: uppercase; letter-spacing: .05em; }
+.drec.t-libro .dface.side::before, .drec.t-libro .dface.side::after { content: ""; position: absolute; left: 1px; right: 1px; height: 2px; background: rgba(230,200,120,.55); z-index: 1; }
+.drec.t-libro .dface.side::before { top: 8%; } .drec.t-libro .dface.side::after { bottom: 8%; }
+/* a sinistra del dito i dischi sono specchiati: rimetto dritte immagini e scritte */
+.drec.mir .dface.front img, .drec.mir .dface.front .ph, .drec.mir .dface.side .sbg { transform: scaleX(-1); }
+.drec.mir .dface.side .slab { transform: rotate(180deg) scaleX(-1); }
+.drec.mir .dface.front { box-shadow: -8px 0 18px rgba(0,0,0,.55); }
+.dighint { margin: 0; padding: 8px 16px calc(env(safe-area-inset-bottom) + 10px); text-align: center; font-size: 12px; opacity: .6; }
+@media (orientation: landscape) and (max-height: 500px) { .dighint { display: none; } .digtop { padding-top: 6px; } }
+
+.digturn { margin-top: 4px; opacity: .8; }

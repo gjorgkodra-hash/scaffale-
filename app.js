@@ -2,7 +2,7 @@
    App web installabile (PWA). Dati sul telefono + copia su Google Drive. */
 'use strict';
 
-const VERSION = '2.29.1';
+const VERSION = '2.30.0';
 const $ = (s, el = document) => el.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const uid = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2));
@@ -238,6 +238,7 @@ function go(view, id, replace) {
   render(); window.scrollTo(0, 0);
 }
 window.addEventListener('popstate', e => {
+  if ($('.digov')) { digClose(); if (e.state && e.state.dig) return; }
   closeSheet(); Scanner.stop();
   const st = e.state || { view: S.main || 'list' };
   const backToPicks = S.view === 'edit' && st.view !== 'edit' && S.draftFromPick && S.pickBack;
@@ -545,7 +546,7 @@ function shelfHTML(L) {
   const groups = S.filter === 'tutti' ? Object.keys(TIPI).map(t => [t, L.filter(i => i.tipo === t)]).filter(g => g[1].length) : [[null, L]];
   return groups.map(([t, items]) => {
     const H = Math.max(...items.map(i => crateSize(i).H));
-    return `${t ? `<h3 class="crate-h">${esc(TIPI[t].plural)} <b>${items.length}</b></h3>` : ''}<div class="crate" data-crate><div class="crate-in" style="height:${H + 26}px">${items.map(crateItemHTML).join('')}</div></div>`;
+    return `<div class="crate-hrow">${t ? `<h3 class="crate-h">${esc(TIPI[t].plural)} <b>${items.length}</b></h3>` : '<span></span>'}<button class="digbtn" data-a="dig" data-v="${esc(t || '')}">${ic('shelf', 16)}<span>Sfoglia a tutto schermo</span></button></div><div class="crate" data-crate><div class="crate-in" style="height:${H + 26}px">${items.map(crateItemHTML).join('')}</div></div>`;
   }).join('') + `<p class="note shelfhint">Scorri col dito sui dorsi per sfogliarli · tocca per tirare fuori</p>`;
 }
 const REDUCE = () => window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -607,6 +608,130 @@ function crateFrame(c) {
   if (st.a > 0 || target > 0 || st.touch !== st.touchT || Math.abs(st.v) > 0.01) st.kick();
 }
 function cratesInit(root) { root.querySelectorAll('[data-crate]').forEach(crateInit); }
+
+/* ── Sfoglia a tutto schermo: la cassa si apre dove metti il dito, come quando ci infili la mano ── */
+// A riposo i dischi sono dorsi fitti. Dove appoggi il dito si apre un varco: a sinistra si piegano a sinistra, a destra a destra,
+// mostrando le copertine in prospettiva; l'apertura si attenua allontanandosi. Muovendo il dito il varco attraversa la cassa;
+// vicino ai bordi la cassa scorre da sola. Un tocco senza trascinare tira fuori il disco.
+function digItemHTML(i) {
+  const src = coverSrcAttr(i);
+  return `<div class="drec t-${esc(i.tipo)}" data-id="${esc(i.id)}" style="--sb:${SPINE_BG[hashN(i.titolo || i.id, SPINE_BG.length)]}">
+    <div class="dbox"><div class="dface side">${src ? `<img class="sbg" ${src} alt="" referrerpolicy="no-referrer" onerror="this.remove()">` : ''}<span class="slab" translate="no"><b>${esc(i.titolo || tr('Senza titolo'))}</b>${i.autore ? `<i>${esc(i.autore)}</i>` : ''}</span></div>
+    <div class="dface front"><span class="ph t-${esc(i.tipo)}"><span>${esc(i.titolo || '')}</span></span>${src ? `<img ${src} alt="" referrerpolicy="no-referrer" onerror="this.remove()">` : ''}</div></div></div>`;
+}
+function digOpen(tipo) {
+  const L = filtered().filter(i => !tipo || i.tipo === tipo); if (!L.length || $('.digov')) return;
+  const ov = document.createElement('div'); ov.className = 'digov';
+  ov.innerHTML = `<div class="digtop"><b>${esc(tipo ? TIPI[tipo].plural : tr('Collezione'))}</b><span>${L.length}</span><button class="iconbtn" data-a="digClose" aria-label="Chiudi">✕</button></div>
+    <div class="digstage"><div class="digrow">${L.map(digItemHTML).join('')}</div></div>
+    <p class="dighint">Trascina il dito sui dorsi per aprire la cassa · tocca un disco per tirarlo fuori<span class="digturn">Gira il telefono in orizzontale per vederne di più</span></p>`;
+  $('#app').appendChild(ov);
+  try { history.pushState({ ...(history.state || { view: 'list' }), dig: 1 }, ''); } catch (e) {}
+  // a tutto schermo e in orizzontale, dove il telefono lo permette (Android); altrove resta com'è
+  try { const de = document.documentElement; if (de.requestFullscreen && !document.fullscreenElement) de.requestFullscreen({ navigationUI: 'hide' }).then(() => screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape').catch(() => {})).catch(() => {}); } catch (e) {}
+  digInit(ov);
+}
+function digClose() {
+  const ov = $('.digov'); if (!ov) return;
+  if (ov._st) { cancelAnimationFrame(ov._st.raf); window.removeEventListener('resize', ov._st.onResize); }
+  ov.remove();
+  try { if (screen.orientation && screen.orientation.unlock) screen.orientation.unlock(); if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(() => {}); } catch (e) {}
+}
+function digLayout(ov) {
+  const st = ov._st, stage = ov.querySelector('.digstage'), sw = stage.clientWidth, sh = stage.clientHeight;
+  const H = Math.round(Math.max(130, Math.min(sh * 0.8, sw * 0.62, 380)));
+  let r = 0;
+  for (const it of st.items) {
+    const t = it.tipo, k = it.id;
+    const h = t === 'vinile' ? (it.small ? H * 0.6 : H) : t === 'cd' ? H * 0.68 : t === 'cassetta' ? H * 0.56 : t === 'film' ? H * 0.9 : H * (0.78 + hashN(k + 'h', 14) / 100);
+    const w = t === 'vinile' || t === 'cd' ? h : t === 'cassetta' ? h * 0.64 : t === 'film' ? h * 0.7 : h * 0.66;
+    const d = t === 'vinile' ? Math.max(7, H * 0.035) : t === 'cd' ? Math.max(8, H * 0.05) : t === 'cassetta' ? Math.max(8, H * 0.05) : t === 'film' ? Math.max(9, H * 0.06) : Math.max(10, H * (0.06 + hashN(k, 6) / 100));
+    Object.assign(it, { W: Math.round(w), H: Math.round(h), D: Math.round(d), r });
+    it.el.style.setProperty('--W', it.W + 'px'); it.el.style.setProperty('--H', it.H + 'px'); it.el.style.setProperty('--D', it.D + 'px');
+    r += it.D + 1;
+  }
+  st.total = r; st.sw = sw; st.L = Math.max(80, sw * 0.24);
+  ov.querySelector('.digrow').style.bottom = Math.round(Math.max(48, (sh - H) / 2 - 10)) + 'px'; // dischi al centro, ripiano sotto
+  st.off = Math.max(Math.min(st.off, st.total - sw * 0.5), -sw * 0.5);
+  if (st.first) { st.off = Math.min(0, (st.total - sw) / 2) - 20; st.first = false; }
+  digFrame(ov);
+}
+function digInit(ov) {
+  const row = ov.querySelector('.digrow'), stage = ov.querySelector('.digstage');
+  const items = [...row.children].map(el => { const it = byId(el.dataset.id) || {}; return { el, box: el.firstElementChild, id: it.id, tipo: it.tipo, small: /7"|45 giri|single/i.test(it.formato || ''), x: NaN, thw: NaN, mir: false }; });
+  const st = ov._st = { items, off: 0, fx: 0, amp: 0, ampT: 0, raf: 0, first: true, down: null, edge: 0, vel: 0 };
+  const kick = () => { if (!st.raf) st.raf = requestAnimationFrame(() => { st.raf = 0; digFrame(ov); }); };
+  st.kick = kick;
+  const loc = e => e.clientX - stage.getBoundingClientRect().left;
+  stage.addEventListener('pointerdown', e => {
+    stage.setPointerCapture(e.pointerId);
+    st.down = { x: e.clientX, y: e.clientY, t: performance.now(), moved: false };
+    st.fx = loc(e); st.ampT = REDUCE() ? 0 : 1; kick();
+  });
+  stage.addEventListener('pointermove', e => {
+    if (!st.down) { if (e.pointerType === 'mouse') { st.fx = loc(e); st.ampT = REDUCE() ? 0 : 1; kick(); } return; }
+    if (Math.abs(e.clientX - st.down.x) > 6) st.down.moved = true;
+    const nx = loc(e); st.vel = nx - st.fx; st.fx = nx; kick();
+  });
+  const up = e => {
+    const d = st.down; st.down = null; if (!d) return;
+    if (!d.moved && performance.now() - d.t < 600) { // tocco: tiro fuori il disco sotto il dito
+      const at = st.off + loc(e); let best = null, bd = 1e9;
+      for (const it of st.items) { const dd = Math.abs(it.r + it.D / 2 - at); if (dd < bd) { bd = dd; best = it; } }
+      if (best && bd < 40) { st.ampT = 0; pullOut(best.el); }
+    }
+    setTimeout(() => { if (!st.down) { st.ampT = 0; kick(); } }, 1200);
+  };
+  stage.addEventListener('pointerup', up); stage.addEventListener('pointercancel', up);
+  stage.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse' && !st.down) { st.ampT = 0; kick(); } });
+  stage.addEventListener('wheel', e => { e.preventDefault(); st.off += (Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY); st.ampT = 1; kick(); clearTimeout(st.wt); st.wt = setTimeout(() => { st.ampT = 0; kick(); }, 700); }, { passive: false });
+  st.onResize = () => digLayout(ov); window.addEventListener('resize', st.onResize);
+  digLayout(ov);
+}
+function digFrame(ov) {
+  const st = ov._st; if (!st || !ov.isConnected) return;
+  st.amp += (st.ampT - st.amp) * (st.ampT > st.amp ? 0.22 : 0.08);
+  if (Math.abs(st.amp - st.ampT) < 0.004) st.amp = st.ampT;
+  const sw = st.sw, rad = Math.PI / 180;
+  // vicino ai bordi la cassa scorre da sola (più vicino, più veloce)
+  if (st.down) {
+    const e = sw * 0.16, p = st.fx < e ? -(1 - st.fx / e) : st.fx > sw - e ? (st.fx - (sw - e)) / e : 0;
+    st.off += p * 14;
+  }
+  st.off = Math.max(-sw * 0.5, Math.min(st.off, st.total - sw * 0.5));
+  const anchor = st.off + st.fx, gap = 22 * st.amp, A = 54;
+  // apertura per ogni disco: massima al dito, si attenua con la distanza
+  for (const it of st.items) {
+    const d = it.r + it.D / 2 - anchor, g = st.amp * Math.exp(-Math.abs(d) / st.L);
+    it.side = d < 0 ? -1 : 1; it.th = 90 - A * g;
+    it.extra = g > 0.003 ? Math.max(0, it.D * Math.sin(it.th * rad) + it.W * Math.cos(it.th * rad) - it.D) * 0.34 : 0;
+  }
+  // a destra del dito: ognuno spinto dalle copertine di quelli prima; a sinistra il contrario
+  let acc = 0;
+  for (const it of st.items) if (it.side > 0) { it.x = st.fx + (it.r - anchor) + gap / 2 + acc; acc += it.extra; }
+  acc = 0;
+  for (let n = st.items.length - 1; n >= 0; n--) { const it = st.items[n]; if (it.side < 0) { acc += it.extra; it.x = st.fx + (it.r - anchor) - gap / 2 - acc + it.extra; } }
+  for (const it of st.items) {
+    const vis = it.x > -it.W - 40 && it.x < sw + it.W + 40;
+    if (!vis) { if (!it.hidden) { it.el.style.visibility = 'hidden'; it.hidden = true; } continue; }
+    if (it.hidden) { it.el.style.visibility = ''; it.hidden = false; }
+    const mir = it.side < 0;
+    const x = Math.round(it.x * 10) / 10, th = Math.round(it.th * 10) / 10;
+    // stesso punto di fuga per tutti (il dito); per gli specchiati l'asse x locale è rovesciato
+    const po = Math.round(mir ? x + it.D - st.fx : st.fx - x);
+    const key = x + '|' + th + '|' + mir + '|' + po;
+    if (key !== it.key) {
+      it.key = key;
+      it.el.style.perspectiveOrigin = `${po}px 35%`;
+      it.el.style.zIndex = String(100000 - Math.round(Math.abs(it.r + it.D / 2 - (st.off + st.fx))));
+      it.el.style.transform = mir ? `translate3d(${x + it.D}px,0,0) scaleX(-1)` : `translate3d(${x}px,0,0)`;
+      it.box.style.transform = `rotateY(${th}deg)`;
+      if (mir !== it.mir) { it.el.classList.toggle('mir', mir); it.mir = mir; }
+    }
+    if (!it.loaded) { it.loaded = 1; it.el.querySelectorAll('img').forEach(crateLoad); }
+  }
+  if (st.amp !== st.ampT || st.down) st.kick();
+}
 
 // Tira fuori: l'oggetto esce dal ripiano, si gira verso di te; il vinile scivola fuori dalla busta
 function pullOut(el) {
@@ -2739,6 +2864,9 @@ function showUpdateBar() {
   document.body.appendChild(b);
 }
 const NEWS = {
+  '2.30': [
+    ['Sfoglia a tutto schermo', "Nello Scaffale tocca «Sfoglia a tutto schermo»: la cassa riempie lo schermo (su Android si gira in orizzontale) con i dorsi fitti. Appoggia il dito e la cassa si apre lì, con i dischi che si piegano ai lati mostrando le copertine; muovi il dito per attraversarla, vicino ai bordi scorre da sola. Tocca un disco per tirarlo fuori."],
+  ],
   '2.29.1': [
     ['Sfogliare più naturale', "Nelle casse è lo scorrere a sfogliare: mentre scorri i dischi si inclinano e si sovrappongono mostrando le copertine, più veloce vai più si aprono; quando ti fermi tornano dorsi."],
   ],
@@ -4608,9 +4736,11 @@ const actions = {
     document.querySelectorAll('.chips .chip').forEach(c => c.classList.toggle('on', c === el));
     renderGrid(); centerChip(true);
   },
-  open: el => { closeSheet(); const ov = $('.pullov'); if (ov) { ov.remove(); S.pulled = null; } go('detail', el.dataset.id); },
+  open: el => { closeSheet(); const ov = $('.pullov'); if (ov) { ov.remove(); S.pulled = null; } if ($('.digov')) digClose(); go('detail', el.dataset.id); },
   pull: el => pullOut(el),
   pullBack: () => pullBack(),
+  dig: el => digOpen(el.dataset.v || ''),
+  digClose: () => { if (history.state && history.state.dig) history.back(); else digClose(); },
   noop: () => {},
   layout: el => { S.layout = el.dataset.v === 'shelf' ? 'shelf' : 'grid'; try { localStorage.setItem('layout', S.layout); } catch (e) {} document.querySelectorAll('#layoutSeg button').forEach(b => b.classList.toggle('on', b.dataset.v === S.layout)); renderGrid(); },
   add: () => sheetAdd(),
