@@ -317,6 +317,13 @@
     ['Alcune fonti non hanno risposto: riprovo tra poco.', "Some sources didn't respond: I'll try again shortly.", 'Algunas fuentes no han respondido: lo reintento en breve.'],
     // 2.25: fascia di prezzo sulle copertine
     ['da', 'from', 'desde'],
+    ['Griglia', 'Grid', 'Cuadrícula'],
+    ['Scaffale', 'Shelf', 'Estantería'],
+    ['Tocca un dorso per tirarlo fuori', 'Tap a spine to pull it out', 'Toca un lomo para sacarlo'],
+    ['Rimetti a posto', 'Put it back', 'Devolver a su sitio'],
+    ['Apri la scheda', 'Open details', 'Abrir la ficha'],
+    ['Vista Scaffale', 'Shelf view', 'Vista Estantería'],
+    ["In Collezione, accanto all'ordinamento, il tasto con lo scaffale mostra dischi e libri come dorsi su un ripiano. Tocca un dorso per tirarlo fuori: si gira verso di te e il vinile scivola fuori dalla busta. «Rimetti a posto» lo riporta sul ripiano.", 'In Collection, next to the sort menu, the shelf button shows records and books as spines on a shelf. Tap a spine to pull it out: it turns towards you and the vinyl slides out of its sleeve. «Put it back» returns it to the shelf.', 'En Colección, junto al orden, el botón de la estantería muestra discos y libros como lomos en un estante. Toca un lomo para sacarlo: se gira hacia ti y el vinilo sale de su funda. «Devolver a su sitio» lo vuelve a colocar.'],
     ['Non è questo? Torna agli altri risultati', 'Not this one? Back to the other results', '¿No es este? Volver a los otros resultados'],
     ['Tutti i generi', 'All genres', 'Todos los géneros'], ['Senza genere', 'No genre', 'Sin género'],
     ['Torna agli altri risultati', 'Back to the other results', 'Volver a los otros resultados'], ['Filtro per genere', 'Filter by genre', 'Filtro por género'],

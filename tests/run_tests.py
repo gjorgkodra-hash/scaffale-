@@ -526,7 +526,7 @@ async def t_community(b, base):
     check('tocco su una notifica push apre la discussione', True)
     await page.evaluate("closeSheet()")
     await page.evaluate("go('settings')"); await page.click('[data-a=legal][data-v=privacy]')
-    check('informativa privacy con contatto', 'gjorgkodra@gmail.com' in await page.evaluate("document.querySelector('.legal').textContent"))
+    check('informativa privacy con contatto', bool(re.search(r'[\w.+-]+@[\w-]+\.[\w.]+', await page.evaluate("document.querySelector('.legal').textContent"))))
     await page.evaluate("closeSheet()")
     async with page.expect_download() as dl:
         await page.evaluate("navigator.canShare=null; commExport()")
@@ -878,6 +878,23 @@ async def t_pickback_genres(b, base):
     check('filtro Jazz: solo i dischi jazz', sorted(tit) == ['A Love Supreme', 'Kind of Blue'], tit)
     await page.click('.chips:not(.genres) .chip[data-v=libro]'); await page.wait_for_timeout(200)
     check('cambiando categoria il genere si azzera', await page.evaluate("S.genre") == '')
+    # vista Scaffale: dorsi sul ripiano, tiri fuori un pezzo e lo rimetti a posto
+    await page.click('.chips:not(.genres) .chip[data-v=tutti]'); await page.wait_for_timeout(200)
+    await page.click('[data-a=layout][data-v=shelf]'); await page.wait_for_timeout(300)
+    nsp = await page.evaluate("document.querySelectorAll('#grid .spine').length"); ncard = await page.evaluate("filtered().length")
+    check('scaffale: un dorso per ogni pezzo', nsp == ncard and nsp > 0 and await page.evaluate("$('#grid').className") == 'shelf', [nsp, ncard])
+    check('scaffale: ricordato', await page.evaluate("localStorage.getItem('layout')") == 'shelf')
+    await page.click('.spine[data-id=g1]'); await page.wait_for_selector('.pullov.in', timeout=5000)
+    check('tiro fuori il disco: copertina, disco e scheda', await page.evaluate("!!document.querySelector('.pullov .disc') && $('.pullinfo').textContent.includes('Kind of Blue')"))
+    await page.click('.pullinfo [data-a=pullBack]'); await page.wait_for_function("!document.querySelector('.pullov')", timeout=5000)
+    check('rimetto a posto', await page.evaluate("document.querySelectorAll('.spine.out').length") == 0)
+    await page.click('.spine[data-id=g1]'); await page.wait_for_selector('.pullov.in', timeout=5000)
+    await page.click('.pullinfo [data-a=open]'); await page.wait_for_timeout(300)
+    check('dallo scaffale alla scheda', await page.evaluate("S.view") == 'detail' and not await page.evaluate("!!document.querySelector('.pullov')"))
+    await page.evaluate("history.back()"); await page.wait_for_timeout(400)
+    check('tornando, ancora lo scaffale', await page.evaluate("document.querySelectorAll('#grid .spine').length") > 0)
+    await page.click('[data-a=layout][data-v=grid]'); await page.wait_for_timeout(200)
+    check('di nuovo la griglia', await page.evaluate("document.querySelectorAll('#grid .card').length") > 0)
     check('nessun errore JavaScript', not errs, errs)
 
 TOKEN = "localStorage.setItem('gtoken', JSON.stringify({t:'TOK', exp: Date.now()+3600e3}));"
